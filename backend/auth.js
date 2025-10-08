@@ -1,48 +1,102 @@
 const { createClient } = require('@supabase/supabase-js');
-require('dotenv').config();
 
-if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) {
-  throw new Error('Missing SUPABASE_URL or SUPABASE_ANON_KEY in .env');
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_ANON_KEY;
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+// Register a new user
+async function registerUser(email, password, role) {
+  if (!['patient', 'therapist', 'admin'].includes(role)) {
+    throw new Error('Invalid role');
+  }
+  
+  // Sign up user with Supabase Auth
+  const { data: authData, error: authError } = await supabase.auth.signUp({
+    email,
+    password,
+  });
+  
+  if (authError) {
+    if (authError.message.includes('User already registered')) {
+      throw new Error('Email already exists');
+    }
+    throw new Error(authError.message);
+  }
+
+  // Insert user into users table
+  const { error: dbError } = await supabase.from('users').insert([
+    {
+      id: authData.user.id,
+      email,
+      role,
+      tutorial_completed: false
+    }
+  ]);
+
+  if (dbError) {
+    // Roll back auth user creation if DB insert fails
+    await supabase.auth.admin.deleteUser(authData.user.id);
+    throw new Error(dbError.message);
+  }
+
+  return { user: authData.user };
 }
-const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
 
-async function login(email, password) {
+// Authenticate user (patient/clinician)
+async function loginUser(email, password) {
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
   if (error) throw new Error(error.message);
+  return data;
+}
 
-  // Update last_login, handle potential errors gracefully
-  const { error: updateError } = await supabase
+// Update login streak and bonus
+async function updateLoginStreak(userId) {
+  const { data: user, error } = await supabase
     .from('users')
-    .update({ last_login: new Date() })
-    .eq('id', data.user.id);
-  if (updateError) {
-    console.error('Failed to update last_login:', updateError.message);
-    // Continue despite error for MVP
+    .select('last_login, login_streak, badges')
+    .eq('id', userId)
+    .single();
+
+  console.log('Query result for userId:', userId, 'Data:', user, 'Error:', error); // Debug
+  if (error || !user) {
+    throw new Error(error?.message || 'User not found in users table');
   }
 
-  const { data: userData, error: userError } = await supabase
+  const today = new Date().toISOString().split('T')[0];
+  const lastLogin = user.last_login ? new Date(user.last_login).toISOString().split('T')[0] : null;
+  let login_streak = 1;
+  let login_bonus = 10;
+
+  // Check if login is consecutive
+  if (lastLogin && isConsecutiveDay(lastLogin, today)) {
+    login_streak = user.login_streak + 1;
+  }
+
+  // Badge logic
+  let badges = user.badges || [];
+  if (login_streak === 5 && !badges.includes('5-Day Streak')) {
+    badges.push('5-Day Streak');
+  }
+
+  // Update streak, last login, and badges
+  const { error: updateError } = await supabase
     .from('users')
-    .select('role')
-    .eq('id', data.user.id)
-    .single();
-  if (userError) throw new Error(userError.message);
-  return { ...data, role: userData?.role };
+    .update({ login_streak, last_login: new Date(), badges })
+    .eq('id', userId);
+
+  if (updateError) throw new Error(updateError.message);
+  return { login_streak, login_bonus };
 }
 
-async function signup(email, password, role) {
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-  });
-  if (error) throw new Error(error.message);
-  const { error: insertError } = await supabase
-    .from('users')
-    .insert([{ id: data.user.id, email, role }]);
-  if (insertError) throw new Error(insertError.message);
-  return { ...data, role };
+// Helper to check consecutive days
+function isConsecutiveDay(last, today) {
+  const lastDate = new Date(last);
+  const todayDate = new Date(today);
+  return (todayDate - lastDate) === 24 * 60 * 60 * 1000;
+
 }
 
-module.exports = { login, signup };
+module.exports = { loginUser, updateLoginStreak, registerUser };
