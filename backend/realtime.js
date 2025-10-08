@@ -1,15 +1,27 @@
 const { createClient } = require('@supabase/supabase-js');
-require('dotenv').config();
 
-const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY);
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_ANON_KEY;
+const supabase = createClient(supabaseUrl, supabaseKey);
 
-function subscribeToAlerts(callback) {
-  supabase
-    .channel('sessions')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'sessions', filter: 'compliance_score=lt.0.7' }, (payload) => {
-      callback(payload.new);
-    })
+// Subscribe to new sessions with alerts
+function setupRealtimeNotifications(callback) {
+  const channel = supabase
+    .channel('sessions-channel')
+    .on(
+      'postgres_changes',
+      { event: 'INSERT', schema: 'public', table: 'sessions', filter: 'alert=eq.true' },
+      payload => {
+        callback({
+          patient_id: payload.new.patient_id,
+          compliance_score: payload.new.compliance_score,
+          alert: true
+        });
+      }
+    )
     .subscribe();
+
+  return channel;
 }
 
-module.exports = { subscribeToAlerts };
+module.exports = { setupRealtimeNotifications };
