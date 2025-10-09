@@ -1,4 +1,14 @@
 'use client';
+// --- INSTRUCTIONS ---
+const GameInstructions = () => (
+  <div style={{marginBottom:'2rem',background:'#eef4ff',borderRadius:'0.75rem',padding:'1.5rem',boxShadow:'0 1px 3px 0 rgb(0 0 0 / 0.07)'}}>
+    <h2 style={{fontWeight:700,fontSize:'1.5rem',color:'#2563eb',marginBottom:'0.75rem'}}>Game Instructions</h2>
+    <ul style={{fontSize:'1.1rem',color:'#374151',paddingLeft:'1.5rem'}}>
+      <li><strong>Simon Says:</strong> Watch the color sequence and repeat it by clicking the colored buttons in the same order. Each round adds a new color. Try to reach the highest level you can!</li>
+      <li style={{marginTop:'0.75rem'}}><strong>Stroop Test:</strong> You will see color words displayed in different colors. Select the button that matches the color of the text, not the word itself. This tests your focus and mental flexibility.</li>
+    </ul>
+  </div>
+);
 import { useState, useEffect } from 'react';
 
 // --- GAME LOGIC & UI COMPONENTS ---
@@ -71,23 +81,27 @@ const SimonSaysGame = ({ onComplete }) => {
   };
   
   return (
-    <div className="game-container">
-      <h2 className="view-subtitle">
+    <div className="game-container simon-bg">
+      <h2 className="view-subtitle" style={{marginBottom:'0.5rem'}}>
         {gameStatus === 'gameOver' ? 'Game Over!' : `Simon Says - Level ${level || 1}`}
       </h2>
+      <div style={{marginBottom:'1rem',color:'#64748b',fontSize:'1.05rem',textAlign:'center'}}>
+        {gameStatus === 'idle' ? 'Repeat the color sequence. Each level adds a new color!' : gameStatus === 'waitingForUser' ? 'Your turn! Tap the colors in order.' : ''}
+      </div>
       <div className="simon-grid">
         {colors.map((color) => (
           <button
             key={color}
-            className={`simon-button simon-${color} ${currentFlash === color ? 'flashing' : ''}`}
+            className={`simon-button simon-${color} ${currentFlash === color ? 'flashing-animate' : ''}`}
             onClick={() => handleUserClick(color)}
             disabled={gameStatus !== 'waitingForUser'}
             aria-label={`Simon Says ${color} button`}
+            style={{boxShadow: currentFlash === color ? '0 0 24px 8px #fff' : '0 2px 8px #0001'}}
           />
         ))}
       </div>
-      {gameStatus === 'idle' && (<button className="button button-primary" onClick={startGame}>Start Game</button>)}
-      {gameStatus === 'gameOver' && (<button className="button button-secondary" onClick={() => onComplete(null)}>Back to Menu</button>)}
+      {gameStatus === 'idle' && (<button className="button button-primary" style={{fontSize:'1.2rem',padding:'1rem 2rem',marginTop:'1rem',boxShadow:'0 2px 8px #2563eb22'}} onClick={startGame}>Start Game</button>)}
+      {gameStatus === 'gameOver' && (<button className="button button-secondary" style={{fontSize:'1.1rem',padding:'0.85rem 0',marginTop:'1rem'}} onClick={() => onComplete(null)}>Back to Menu</button>)}
     </div>
   );
 };
@@ -149,16 +163,26 @@ const StroopTestGame = ({ onComplete }) => {
     useEffect(() => { if (isPlaying) generateTrial(); }, [isPlaying, trial]);
 
     return (
-        <div className="game-container stroop-container">
-            <h2 className="view-subtitle">Stroop Test</h2>
-            <div className="stroop-display">
-                {isPlaying && currentWord ? (<div className={`stroop-word stroop-color-${currentColor}`}>{currentWord.toUpperCase()}</div>) : (<p>Click "Start Test" to begin.</p>)}
+        <div className="game-container stroop-bg">
+            <h2 className="view-subtitle" style={{marginBottom:'0.5rem'}}>Stroop Test</h2>
+            <div className="stroop-display" style={{background:'#eef2ff',borderRadius:'1rem',boxShadow:'0 2px 16px #3b82f622',marginBottom:'1.5rem'}}>
+                {isPlaying && currentWord ? (
+                  <div className={`stroop-word stroop-color-${currentColor}`} style={{fontSize:'5rem',fontWeight:900,letterSpacing:'0.05em',textShadow:'0 2px 8px #0001'}}>{currentWord.toUpperCase()}</div>
+                ) : (
+                  <p style={{fontSize:'1.2rem',color:'#64748b'}}>Click <b>Start Test</b> to begin.</p>
+                )}
             </div>
-            <div className="stroop-controls">
-                {colors.map(color => (<button key={color} onClick={() => handleUserClick(color)} className={`button stroop-button stroop-bg-${color}`} disabled={!isPlaying}>{color.toUpperCase()}</button>))}
+            <div className="stroop-controls" style={{gap:'1rem',marginBottom:'1.5rem'}}>
+                {colors.map(color => (
+                  <button key={color} onClick={() => handleUserClick(color)} className={`button stroop-button stroop-bg-${color}`} disabled={!isPlaying} style={{fontSize:'1.3rem',fontWeight:700,borderRadius:'0.75rem',height:'3.5rem',boxShadow:'0 2px 8px #0001'}}>{color.toUpperCase()}</button>
+                ))}
             </div>
-            {!isPlaying ? (<button className="button button-primary" onClick={startGame}>Start Test</button>) : (<p className="stroop-progress">Trial: {trial + 1} / {maxTrials} | Correct: {correctAnswers}</p>)}
-            <button className="button button-secondary" onClick={() => onComplete(null)}>Back to Menu</button>
+            {!isPlaying ? (
+              <button className="button button-primary" style={{fontSize:'1.2rem',padding:'1rem 2rem',marginBottom:'1rem',boxShadow:'0 2px 8px #2563eb22'}} onClick={startGame}>Start Test</button>
+            ) : (
+              <p className="stroop-progress" style={{fontSize:'1.1rem',color:'#2563eb',marginBottom:'1rem'}}>Trial: {trial + 1} / {maxTrials} | Correct: {correctAnswers}</p>
+            )}
+            <button className="button button-secondary" style={{fontSize:'1.1rem',padding:'0.85rem 0',borderRadius:'0.75rem',background:'#e5e7eb',color:'#374151',marginTop:'0.5rem'}} onClick={() => onComplete(null)}>Back to Menu</button>
         </div>
     );
 };
@@ -197,7 +221,23 @@ export default function GamesPage() {
         }
         
         if (activeGame === 'stroop-test') {
-            return <StroopTestGame onComplete={handleGameCompletion} />;
+             return (
+               <div style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',width:'100%'}}>
+                 <div style={{marginBottom:'1.5rem',background:'#f3e8ff',borderRadius:'0.75rem',padding:'1.25rem',boxShadow:'0 1px 3px 0 rgb(0 0 0 / 0.07)',maxWidth:'480px',width:'100%'}}>
+                   <h3 style={{fontWeight:700,fontSize:'1.25rem',color:'#7c3aed',marginBottom:'0.5rem',textAlign:'center'}}>Stroop Test Instructions</h3>
+                   <ul style={{fontSize:'1.05rem',color:'#4b5563',paddingLeft:'1.25rem',textAlign:'left'}}>
+                     <li>You will see color words (e.g., &quot;Red&quot;, &quot;Blue&quot;) displayed in different colors.</li>
+                     <li>Your task: Click the button that matches the <strong>color of the text</strong>, not the word itself.</li>
+                     <li>This tests your attention and mental flexibility. Try to answer as quickly and accurately as possible!</li>
+                   </ul>
+                 </div>
+                 <div style={{display:'flex',justifyContent:'center',width:'100%'}}>
+                   <div style={{maxWidth:'480px',width:'100%'}}>
+                     <StroopTestGame onComplete={handleGameCompletion} />
+                   </div>
+                 </div>
+               </div>
+             );
         }
 
         return (
@@ -245,15 +285,18 @@ export default function GamesPage() {
 
                 /* Game Styles */
                 .game-container { display: flex; flex-direction: column; align-items: center; background-color: white; padding: 1.5rem; border-radius: 0.5rem; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); width: 100%; max-width: 28rem; }
+                .simon-bg { background: linear-gradient(135deg, #e0e7ff 0%, #f8fafb 100%); box-shadow: 0 8px 32px -4px #2563eb22; }
                 .simon-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-bottom: 1rem; }
                 .simon-button { width: 6rem; height: 6rem; border-radius: 9999px; transition: all 0.2s; border: none; cursor: pointer; }
                 .simon-button:hover:not(:disabled) { transform: scale(1.05); }
                 .simon-button:disabled { cursor: not-allowed; }
-                .simon-button.flashing { opacity: 0.5; transform: scale(1.05); }
+                .simon-button.flashing-animate { animation: simonFlash 0.5s; opacity: 0.7; transform: scale(1.08); }
+                @keyframes simonFlash { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 0.7; transform: scale(1.08); } 100% { opacity: 1; transform: scale(1); } }
                 .simon-red { background-color: #ef4444; } .simon-blue { background-color: #3b82f6; }
                 .simon-green { background-color: #22c55e; } .simon-yellow { background-color: #f59e0b; }
                 
                 .stroop-container { max-width: 32rem; }
+                .stroop-bg { background: linear-gradient(135deg, #e0e7ff 0%, #f8fafb 100%); box-shadow: 0 8px 32px -4px #3b82f622; }
                 .stroop-display { width: 100%; height: 12rem; display: flex; align-items: center; justify-content: center; border-radius: 0.5rem; background-color: #f3f4f6; margin-bottom: 1rem; }
                 .stroop-word { font-size: 4.5rem; font-weight: 900; }
                 .stroop-color-red { color: #ef4444; } .stroop-color-blue { color: #3b82f6; }

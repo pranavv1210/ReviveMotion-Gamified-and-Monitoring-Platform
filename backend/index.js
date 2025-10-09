@@ -16,7 +16,7 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 // Initialize real-time notifications
 setupRealtimeNotifications(async (data) => {
   console.log(`Red Alert: Patient ${data.patient_id}, Score: ${data.compliance_score}`);
-  const { error } = await supabase.from('Alerts').insert([
+  const { error } = await supabase.from('alerts').insert([
     { patient_id: data.patient_id, compliance_score: data.compliance_score }
   ]);
   if (error) {
@@ -27,15 +27,15 @@ setupRealtimeNotifications(async (data) => {
 // POST /register: Register a new user
 app.post('/register', async (req, res) => {
   try {
-    const { email, password, role } = req.body;
+    const { name, email, password, role } = req.body;
     const normalizedRole = role.toLowerCase();
-    if (!email || !password || !normalizedRole) {
-      throw new Error('Email, password, and role are required');
+    if (!name || !email || !password || !normalizedRole) {
+      throw new Error('Name, email, password, and role are required');
     }
     if (!['patient', 'therapist', 'admin'].includes(normalizedRole)) {
       throw new Error('Invalid role');
     }
-    const { user } = await registerUser(email, password, normalizedRole);
+    const { user } = await registerUser(email, password, normalizedRole, name);
     res.json({ success: true, user_id: user.id });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -48,8 +48,17 @@ app.post('/login', async (req, res) => {
     const { email, password } = req.body;
     const { user } = await loginUser(email, password);
     console.log('Login user ID:', user.id); // Debug
+    // Fetch user role from users table
+    const { data: userData, error: userError } = await supabase
+      .from('users')
+      .select('role')
+      .eq('id', user.id)
+      .single();
+    if (userError || !userData) {
+      throw new Error('User role not found');
+    }
     const { login_streak, login_bonus } = await updateLoginStreak(user.id);
-    res.json({ success: true, user_id: user.id, login_streak, login_bonus });
+    res.json({ success: true, user_id: user.id, role: userData.role, login_streak, login_bonus });
   } catch (error) {
     console.error('Login error:', error.message); // Debug
     res.status(500).json({ error: error.message });
@@ -60,9 +69,9 @@ app.post('/login', async (req, res) => {
 app.post('/session', async (req, res) => {
   try {
     const { patient_id, reps, form_accuracy, game_accuracy, login_bonus } = req.body;
-    if (reps < 8 || form_accuracy < 70 || game_accuracy < 70) {
-      return res.status(400).json({ error: 'Incomplete session: ensure 8+ reps, 70%+ form, 70%+ game accuracy' });
-    }
+    // if (reps < 8 || form_accuracy < 70 || game_accuracy < 70) {
+    //   return res.status(400).json({ error: 'Incomplete session: ensure 8+ reps, 70%+ form, 70%+ game accuracy' });
+    // }
     const { compliance_score, alert } = calculateComplianceScore(reps, form_accuracy, game_accuracy, login_bonus);
     const { data, error } = await supabase.from('sessions').insert([
       { patient_id, reps, form_accuracy, game_accuracy, login_bonus, compliance_score, alert }
@@ -99,6 +108,16 @@ app.patch('/user/:id', async (req, res) => {
 });
 
 // PATCH /assign/:patient_id: Assign quests
+// GET /alerts: Fetch all compliance alerts for clinician dashboard
+app.get('/alerts', async (req, res) => {
+  try {
+    const { data, error } = await supabase.from('alerts').select('*').order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    res.json({ alerts: data });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
 app.patch('/assign/:patient_id', async (req, res) => {
   try {
     const { patient_id } = req.params;
@@ -131,7 +150,7 @@ app.post('/notes/:patient_id', async (req, res) => {
 app.get('/user/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const { data, error } = await supabase.from('users').select('assigned_quests, login_streak, badges').eq('id', id).single();
+    const { data, error } = await supabase.from('users').select('name, email, assigned_quests, login_streak, badges, last_login').eq('id', id).single();
     if (error || !data) {
       return res.status(404).json({ error: 'User not found' });
     }
@@ -150,7 +169,7 @@ app.get('/patients', async (req, res) => {
       return res.json({ success: true, patients: [] });
     }
     const patients = await Promise.all(data.map(async (patient) => {
-      const { data: session } = await supabase.from('Sessions').select('compliance_score, alert').eq('patient_id', patient.id).order('created_at', { ascending: false }).limit(1);
+      const { data: session } = await supabase.from('sessions').select('compliance_score, alert').eq('patient_id', patient.id).order('created_at', { ascending: false }).limit(1);
       return {
         ...patient,
         compliance_score: session && session.length > 0 ? session[0].compliance_score : null,
@@ -163,4 +182,20 @@ app.get('/patients', async (req, res) => {
   }
 });
 
-app.listen(3000, () => console.log('Server running on port 3000'));
+// POST /api/change-password: Change user password
+app.post('/api/change-password', async (req, res) => {
+  try {
+    const { user_id, password } = req.body;
+    if (!user_id || !password) {
+      return res.status(400).json({ error: 'User ID and new password are required.' });
+    }
+    // Use Supabase Admin API to update password
+    const { error } = await supabase.auth.admin.updateUserById(user_id, { password });
+    if (error) throw new Error(error.message);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.listen(3001, () => console.log('Server running on port 3001'));

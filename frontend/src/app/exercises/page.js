@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useMemo } from 'react';
 
 export default function ExercisePage() {
-  const REP_TARGET = 3;
+  const REP_TARGET = 10;
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const [stream, setStream] = useState(null);

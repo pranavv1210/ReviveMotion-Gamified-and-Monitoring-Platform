@@ -5,7 +5,7 @@ const supabaseKey = process.env.SUPABASE_ANON_KEY;
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Register a new user
-async function registerUser(email, password, role) {
+async function registerUser(email, password, role, name) {
   if (!['patient', 'therapist', 'admin'].includes(role)) {
     throw new Error('Invalid role');
   }
@@ -29,6 +29,7 @@ async function registerUser(email, password, role) {
       id: authData.user.id,
       email,
       role,
+      name,
       tutorial_completed: false
     }
   ]);

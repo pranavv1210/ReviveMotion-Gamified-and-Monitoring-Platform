@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 
 export default function SignupPage() {
     const [stylesLoaded, setStylesLoaded] = useState(false);
@@ -57,14 +58,10 @@ export default function SignupPage() {
       `}</style>
       <div className="relative flex min-h-screen w-full flex-col items-center justify-center bg-[#f8fafb]">
           <header className="absolute top-0 left-0 flex w-full items-center justify-between whitespace-nowrap border-b border-solid border-b-[#e8edf3] px-10 py-3">
-              <a href="/" className="flex items-center gap-4 text-[#0e141b]">
-                <div className="w-6 h-6 text-blue-600">
-                  <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M4 4H17.3334V17.3334H30.6666V30.6666H44V44H4V4Z" fill="currentColor"></path>
-                  </svg>
-                </div>
-                <h2 className="text-[#0e141b] text-lg font-bold leading-tight tracking-[-0.015em]">ReviveMotion</h2>
-              </a>
+            <a href="/" className="flex items-center gap-4 text-[#0e141b]">
+              <img src="/logo.png" alt="ReviveMotion Logo" width={40} height={40} style={{borderRadius:'8px'}} />
+              <h2 className="text-[#2563eb] text-lg font-bold leading-tight tracking-[-0.015em]">ReviveMotion</h2>
+            </a>
           </header>
 
         <div className="w-full max-w-md p-8 space-y-8 bg-white rounded-xl shadow-lg">
@@ -79,7 +76,30 @@ export default function SignupPage() {
               </a>
             </p>
           </div>
-          <form className="mt-8 space-y-6" action="#" method="POST">
+          <form className="mt-8 space-y-6" onSubmit={async e => {
+            e.preventDefault();
+            const form = e.target;
+            const name = form.name.value;
+            const email = form.email.value;
+            const password = form.password.value;
+            const role = form.role.value;
+            try {
+              const res = await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password, role })
+              });
+              const data = await res.json();
+              if (res.ok && data.success) {
+                if (role === 'patient') window.location.href = '/patient-dashboard';
+                else window.location.href = '/clinician-dashboard';
+              } else {
+                alert(data.error || 'Signup failed');
+              }
+            } catch (err) {
+              alert('Signup failed');
+            }
+          }}>
             <div className="rounded-md input-spacing">
               <div>
                 <label htmlFor="full-name" className="sr-only">Full Name</label>
@@ -117,8 +137,20 @@ export default function SignupPage() {
                   placeholder="Password"
                 />
               </div>
+              <div>
+                <label htmlFor="role" className="sr-only">Role</label>
+                <select
+                  id="role"
+                  name="role"
+                  required
+                  className="form-input appearance-none rounded-md relative block w-full px-3 py-2 border border-gray-300 text-gray-900 focus:outline-none focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
+                  defaultValue="patient"
+                >
+                  <option value="patient">Patient</option>
+                  <option value="therapist">Therapist</option>
+                </select>
+              </div>
             </div>
-
             <div className="pt-2">
               <button
                 type="submit"
@@ -128,29 +160,7 @@ export default function SignupPage() {
               </button>
             </div>
           </form>
-           <div className="relative flex py-4 items-center">
-              <div className="flex-grow border-t border-gray-300"></div>
-              <span className="flex-shrink mx-4 text-gray-500">Or continue with</span>
-              <div className="flex-grow border-t border-gray-300"></div>
-          </div>
-          <div className="space-y-3 pt-2">
-              <a href="/patient-dashboard">
-                <button
-                  type="button"
-                  className="btn-secondary group relative w-full flex justify-center py-2 px-4 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-                >
-                  Demo Patient Login
-                </button>
-              </a>
-              <a href="/clinician-dashboard">
-                <button
-                  type="button"
-                  className="btn-secondary group relative w-full flex justify-center py-2 px-4 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-                >
-                  Demo Clinician Login
-                </button>
-              </a>
-            </div>
+            {/* Divider and demo buttons removed */}
         </div>
       </div>
     </>
